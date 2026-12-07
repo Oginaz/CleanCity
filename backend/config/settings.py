@@ -37,6 +37,17 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    
+    # clean architecture apps
+    'apps.accounts',
+    'apps.analytics',
+    'apps.billing',
+    'apps.collection_management',
+    'apps.communications',
+    'apps.feedback',
+    'apps.locations',
+    'apps.operations',
+    'apps.waste',
 ]
 
 MIDDLEWARE = [
