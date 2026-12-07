@@ -49,3 +49,10 @@ coverage/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Local AI coding agents and tool configuration
+.agents/
+.codex/
+
+# AWS local configuration and credentials
+.aws/
