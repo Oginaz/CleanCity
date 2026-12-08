@@ -170,8 +170,17 @@ However, frontend role-based rendering is only a usability measure. Backend auth
 ### Initial Migration Rule
 
 The custom user model must be designed and configured before the first database migration.
+The project owner has approved the initial backend architecture and database design decisions documented for CleanCity.
+Before creating or applying migrations, agents must:
 
-Do not run `makemigrations` or `migrate` for the initial application schema until the project owner approves the user model and initial database design.
+1. Inspect the existing database configuration and migration history.
+2. Verify that the custom user model and its dependencies are correctly configured.
+3. Confirm that the actual implementation remains consistent with the approved database design.
+4. Identify any migration risks or conflicts.
+
+Agents may proceed with initial migrations when these conditions are satisfied.
+
+If existing migrations, database state or architectural inconsistencies create a risk of data loss or require changing the approved design, stop and obtain the project owner's approval.
 
 ## 8. Security Rules
 
