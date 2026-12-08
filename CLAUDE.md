@@ -54,20 +54,19 @@ For each assigned task:
 
 For significant architectural decisions, database changes, authentication design or payment workflows, explain the alternatives and obtain the project owner's approval before proceeding.
 
-## Collaboration with Codex
+## Collaboration with Other Coding Agents
 
-Codex acts as an independent reviewer and testing partner by default.
+The project may use multiple AI coding agents, including Claude Code and Codex.
 
-When implementation is complete:
+- Only one agent should own implementation of a given task at a time.
+- Other agents may independently review code, test results and architectural decisions.
+- Do not ask another agent to modify the same files concurrently.
+- `AGENTS.md` remains the authoritative source of shared engineering standards.
+- The project owner decides which agent is responsible for implementation and review.
 
-- Provide a summary of the changes.
-- Identify relevant files and test commands.
-- Highlight architectural decisions.
-- Identify known limitations.
-- Prepare the changes for independent review.
+When acting as the primary implementation agent, follow the approved task scope and provide a complete implementation handoff.
 
-Do not ask another agent to modify the same files concurrently.
-
+When acting as a reviewer, do not modify project files unless explicitly authorized.
 ## Repository Integrity
 
 - Never overwrite unrelated user changes.
