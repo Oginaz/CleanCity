@@ -5,6 +5,9 @@ class WasteCategory(models.Model):
     unit=models.CharField(max_length=30, default='container');
     is_active=models.BooleanField(default=True)
 
+    class Meta:
+         verbose_name_plural = "Waste Categories"
+
     def __str__(self):
          return self.name
 
