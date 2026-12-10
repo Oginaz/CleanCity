@@ -56,3 +56,7 @@ Thumbs.db
 
 # AWS local configuration and credentials
 .aws/
+
+# api schema
+cleancity-openapi.json
+
