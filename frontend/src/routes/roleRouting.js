@@ -1,0 +1,1 @@
+export function landingForUser(user) { if (user?.roles?.includes('ADMIN')) return '/admin'; if (user?.roles?.includes('OPS_MANAGER')) return '/operations'; if (user?.roles?.includes('COLLECTOR')) return '/collector'; return '/dashboard' }
