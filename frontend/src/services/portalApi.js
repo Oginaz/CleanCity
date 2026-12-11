@@ -6,6 +6,7 @@ export const unwrapList = listData
 export const portalApi = {
   getServices: async () => listData((await api.get('/services/')).data),
   getAddresses: async () => listData((await api.get('/addresses/')).data),
+  getServiceAreas: async () => listData((await api.get('/service-areas/')).data),
   createAddress: async (payload) => (await api.post('/addresses/', payload)).data,
   updateAddress: async (id, payload) => (await api.patch(`/addresses/${id}/`, payload)).data,
   deleteAddress: (id) => api.delete(`/addresses/${id}/`),
