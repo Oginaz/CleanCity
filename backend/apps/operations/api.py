@@ -1,4 +1,8 @@
+from django.http import Http404
 from rest_framework import serializers,viewsets
+from rest_framework.permissions import BasePermission
+from rest_framework.decorators import action
+from rest_framework.response import Response
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from drf_spectacular.utils import extend_schema
@@ -29,6 +33,48 @@ class VehicleSerializer(serializers.ModelSerializer):
  class Meta: model=Vehicle; fields='__all__'
 class AssignmentSerializer(serializers.ModelSerializer):
  class Meta: model=Assignment; fields='__all__'; read_only_fields=['assigned_by']
+
+
+class CollectorEndpointPermission(BasePermission):
+ def has_permission(self,request,view):
+  user=request.user
+  return bool(user and user.is_authenticated and user.is_active and 'COLLECTOR' in (user.roles or []))
+
+
+class CollectorAddressSerializer(serializers.ModelSerializer):
+ class Meta: model=CollectionRequest._meta.get_field('address').remote_field.model; fields=['id','label','street_address','city','instructions']
+
+
+class CollectorServiceSerializer(serializers.ModelSerializer):
+ class Meta: model=CollectionRequest._meta.get_field('service').remote_field.model; fields=['id','name','description','pricing_type']
+
+
+class CollectorCustomerSerializer(serializers.ModelSerializer):
+ class Meta: model=CollectionRequest._meta.get_field('customer').remote_field.model; fields=['id','first_name','last_name']
+
+
+class CollectorRequestSerializer(serializers.ModelSerializer):
+ customer=CollectorCustomerSerializer(read_only=True)
+ address=CollectorAddressSerializer(read_only=True)
+ service=CollectorServiceSerializer(read_only=True)
+ class Meta: model=CollectionRequest; fields=['id','status','requested_for','quantity','notes','customer','address','service']
+
+
+class CollectorTeamSerializer(serializers.ModelSerializer):
+ class Meta: model=Team; fields=['id','name']
+
+
+class CollectorVehicleSerializer(serializers.ModelSerializer):
+ class Meta: model=Vehicle; fields=['id','registration_number','capacity']
+
+
+class CollectorAssignmentSerializer(serializers.ModelSerializer):
+ request=CollectorRequestSerializer(read_only=True)
+ team=CollectorTeamSerializer(read_only=True)
+ vehicle=CollectorVehicleSerializer(read_only=True)
+ class Meta: model=Assignment; fields=['id','request','team','vehicle','scheduled_start','scheduled_end','created_at']
+
+
 class StaffViewSet(viewsets.ModelViewSet): permission_classes=[StaffOnly]
 
 class TeamViewSet(StaffViewSet):
@@ -78,3 +124,53 @@ class AssignmentViewSet(StaffViewSet):
         except ValueError as exc:
             raise serializers.ValidationError({'request':str(exc)})
         serializer.instance=assignment
+
+
+class CollectorAssignmentViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes=[CollectorEndpointPermission]
+    serializer_class=CollectorAssignmentSerializer
+
+    def get_queryset(self):
+        if not self.request.user.is_authenticated:
+            return Assignment.objects.none()
+        return Assignment.objects.filter(team__collectors=self.request.user).select_related(
+            'request__customer','request__address','request__service','team','vehicle'
+        ).order_by('scheduled_start','pk').distinct()
+
+    def _locked_assignment(self,pk):
+        # Lock the assignment through its base table. The collector queryset
+        # joins the team membership M2M and uses DISTINCT, which PostgreSQL
+        # rejects when combined with FOR UPDATE.
+        try:
+            assignment=Assignment.objects.select_for_update().get(pk=pk)
+        except Assignment.DoesNotExist:
+            raise Http404
+        request=CollectionRequest.objects.select_for_update().get(pk=assignment.request_id)
+        team=Team.objects.select_for_update().get(pk=assignment.team_id)
+        if not team.collectors.filter(pk=self.request.user.pk).exists():
+            raise Http404
+        assignment.request=request
+        assignment.team=team
+        return assignment,request
+
+    @extend_schema(description='Start a collection assigned to one of the authenticated collector\'s teams.')
+    @action(detail=True,methods=['post'],url_path='start')
+    @transaction.atomic
+    def start(self,request,pk=None):
+        assignment,collection_request=self._locked_assignment(pk)
+        try:
+            collection_request.transition(CollectionRequest.Status.IN_PROGRESS,request.user)
+        except ValueError as exc:
+            raise serializers.ValidationError({'detail':str(exc)})
+        return Response(self.get_serializer(assignment).data)
+
+    @extend_schema(description='Complete an in-progress collection assigned to one of the authenticated collector\'s teams.')
+    @action(detail=True,methods=['post'],url_path='complete')
+    @transaction.atomic
+    def complete(self,request,pk=None):
+        assignment,collection_request=self._locked_assignment(pk)
+        try:
+            collection_request.transition(CollectionRequest.Status.COMPLETED,request.user)
+        except ValueError as exc:
+            raise serializers.ValidationError({'detail':str(exc)})
+        return Response(self.get_serializer(assignment).data)

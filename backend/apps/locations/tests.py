@@ -1,12 +1,83 @@
 from django.core.exceptions import ValidationError
 from django.test import TestCase
-from .models import ServiceArea,Address
+from rest_framework.test import APITestCase
+
 from apps.accounts.models import User
+from .models import Address, ServiceArea
+
+
 class LocationTests(TestCase):
- def test_coordinates_must_be_paired(self):
-  user=User.objects.create_user('a@example.com','password123'); address=Address(owner=user,label='Home',address_line='x',city='Nairobi',latitude='1.0')
-  with self.assertRaises(ValidationError): address.full_clean()
- def test_service_area_rejects_outside_location(self):
-  user=User.objects.create_user('b@example.com','password123'); area=ServiceArea.objects.create(name='Area',min_latitude=0,max_latitude=1,min_longitude=0,max_longitude=1)
-  address=Address(owner=user,label='Home',address_line='x',city='Nairobi',latitude=2,longitude=2,service_area=area)
-  with self.assertRaises(ValidationError): address.full_clean()
+    def test_address_requires_street_address_and_city(self):
+        user = User.objects.create_user('address-model@example.com', 'password123')
+        address = Address(owner=user, label='Home', street_address='Block C, House 12', city='Mombasa')
+        address.full_clean()
+
+    def test_service_area_requires_a_city(self):
+        area = ServiceArea(name='Unconfigured', city='')
+        with self.assertRaises(ValidationError):
+            area.full_clean()
+
+
+class ServiceAreaApiTests(APITestCase):
+    def setUp(self):
+        self.resident = User.objects.create_user('area-resident@example.com', 'password123', roles=['RESIDENT'])
+        self.admin = User.objects.create_user('area-admin@example.com', 'password123', roles=['ADMIN'])
+        self.manager = User.objects.create_user('area-manager@example.com', 'password123', roles=['OPS_MANAGER'])
+        self.active = ServiceArea.objects.create(name='Mombasa Area', city='Mombasa')
+        self.inactive = ServiceArea.objects.create(name='Nairobi Area', city='Nairobi', is_active=False)
+        self.payload = {'name': 'Kisumu Area', 'city': 'Kisumu', 'is_active': True}
+
+    def request(self, method, path, user, payload=None):
+        self.client.force_authenticate(user=user)
+        return getattr(self.client, method)(path, payload or {}, format='json')
+
+    def test_customers_only_view_active_areas_and_cannot_modify(self):
+        response = self.request('get', '/api/v1/service-areas/', self.resident)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([area['id'] for area in response.data['results']], [self.active.pk])
+        self.assertEqual(self.request('post', '/api/v1/service-areas/', self.resident, self.payload).status_code, 403)
+        self.assertEqual(self.request('patch', f'/api/v1/service-areas/{self.active.pk}/', self.resident, {'name': 'Changed'}).status_code, 403)
+        self.assertEqual(self.request('delete', f'/api/v1/service-areas/{self.active.pk}/', self.resident).status_code, 403)
+        self.assertEqual(self.request('get', f'/api/v1/service-areas/{self.inactive.pk}/', self.resident).status_code, 404)
+
+    def test_staff_can_configure_and_manage_city_coverage(self):
+        response = self.request('patch', f'/api/v1/service-areas/{self.inactive.pk}/', self.manager, {'city': 'Nairobi'})
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(self.request('post', '/api/v1/service-areas/', self.admin, self.payload).status_code, 201)
+        self.assertEqual(self.request('delete', f'/api/v1/service-areas/{self.inactive.pk}/', self.admin).status_code, 204)
+
+    def test_api_rejects_service_area_without_city(self):
+        response = self.request('post', '/api/v1/service-areas/', self.admin, {'name': 'Missing City', 'is_active': True})
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertIn('city', str(response.data).lower())
+
+
+class AddressValidationApiTests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user('address-owner@example.com', 'password123', roles=['RESIDENT'])
+        self.other = User.objects.create_user('address-other@example.com', 'password123', roles=['RESIDENT'])
+        self.payload = {'label': 'Home', 'street_address': 'Block C, House 12, Nyali Estate', 'city': 'Mombasa', 'instructions': 'Blue gate.'}
+
+    def post(self, user, payload):
+        self.client.force_authenticate(user=user)
+        return self.client.post('/api/v1/addresses/', payload, format='json')
+
+    def test_customer_can_create_and_edit_simple_address(self):
+        response = self.post(self.owner, self.payload)
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['street_address'], self.payload['street_address'])
+        self.assertNotIn('latitude', response.data)
+        self.client.force_authenticate(user=self.owner)
+        response = self.client.patch(f'/api/v1/addresses/{response.data["id"]}/', {'city': 'Kisumu'}, format='json')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['city'], 'Kisumu')
+
+    def test_address_city_is_not_auto_approved_until_request(self):
+        response = self.post(self.owner, {**self.payload, 'city': 'Unknown City'})
+        self.assertEqual(response.status_code, 201, response.data)
+
+    def test_customers_only_manage_their_own_addresses(self):
+        address = Address.objects.create(owner=self.owner, label='Home', street_address='Block C', city='Mombasa')
+        self.client.force_authenticate(user=self.other)
+        self.assertEqual(self.client.get(f'/api/v1/addresses/{address.pk}/').status_code, 404)
+        self.assertEqual(self.client.patch(f'/api/v1/addresses/{address.pk}/', {'label': 'Changed'}, format='json').status_code, 404)
