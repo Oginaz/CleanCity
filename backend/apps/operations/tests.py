@@ -131,6 +131,21 @@ class AssignmentWorkflowTests(APITestCase):
         self.assertEqual(response.status_code,200,response.data)
         self.assertEqual(set(response.data['collectors']),{self.collector.pk,second_collector.pk})
 
+    def test_team_membership_operations_respect_collector_role_removal(self):
+        self.collector.roles=['COLLECTOR','OPS_MANAGER']
+        self.collector.save(update_fields=['roles'])
+        self.client.force_authenticate(user=self.admin)
+        response=self.client.patch(f'/api/v1/users/{self.collector.pk}/',{'roles':['OPS_MANAGER']},format='json')
+        self.assertEqual(response.status_code,200,response.data)
+        self.team.refresh_from_db()
+        self.assertFalse(self.team.collectors.filter(pk=self.collector.pk).exists())
+
+        self.client.force_authenticate(user=self.manager)
+        response=self.client.post('/api/v1/teams/',{'name':'Removed Collector Team','collectors':[self.collector.pk]},format='json')
+        self.assertEqual(response.status_code,400,response.data)
+        response=self.client.patch(f'/api/v1/teams/{self.team.pk}/',{'collectors':[self.collector.pk]},format='json')
+        self.assertEqual(response.status_code,400,response.data)
+
     def test_status_history_failure_rolls_back_assignment_and_status(self):
         self.client.raise_request_exception=False
         with patch('apps.collection_management.models.StatusHistory.objects.create',side_effect=RuntimeError('history failure')):

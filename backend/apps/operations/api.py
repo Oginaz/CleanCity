@@ -8,6 +8,7 @@ from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from .models import Team,Vehicle,Assignment
 from apps.collection_management.models import CollectionRequest
+from apps.accounts.models import User
 from apps.accounts.permissions import StaffOnly
 
 
@@ -81,6 +82,15 @@ class TeamViewSet(StaffViewSet):
     queryset=Team.objects.all(); serializer_class=TeamSerializer
 
     @transaction.atomic
+    def perform_create(self,serializer):
+        requested_collectors=serializer.validated_data.get('collectors',[])
+        collector_ids=sorted(collector.pk for collector in requested_collectors)
+        locked_collectors=list(User.objects.filter(pk__in=collector_ids).select_for_update().order_by('pk'))
+        validate_team_collectors(locked_collectors)
+        serializer.validated_data['collectors']=locked_collectors
+        serializer.save()
+
+    @transaction.atomic
     def perform_update(self,serializer):
         team=Team.objects.select_for_update().get(pk=serializer.instance.pk)
         requested_collectors=serializer.validated_data.get('collectors')
@@ -90,9 +100,12 @@ class TeamViewSet(StaffViewSet):
         # Assignment creation uses request -> team -> vehicle -> collectors.
         # Team updates use team -> collectors, so membership changes serialize
         # after the team row is locked and before the M2M relation is written.
-        list(team.collectors.model.objects.filter(pk__in=sorted(collector_ids)).select_for_update().order_by('pk'))
-        candidate_collectors=requested_collectors if requested_collectors is not None else team.collectors.all()
+        locked_collectors=list(User.objects.filter(pk__in=sorted(collector_ids)).select_for_update().order_by('pk'))
+        locked_by_id={collector.pk:collector for collector in locked_collectors}
+        candidate_collectors=locked_collectors if requested_collectors is None else [locked_by_id[collector.pk] for collector in requested_collectors]
         validate_team_collectors(candidate_collectors)
+        if requested_collectors is not None:
+            serializer.validated_data['collectors']=candidate_collectors
         serializer.save()
 
 class VehicleViewSet(StaffViewSet): queryset=Vehicle.objects.all(); serializer_class=VehicleSerializer

@@ -17,10 +17,14 @@ class AddressSerializer(serializers.ModelSerializer):
  class Meta: model=Address; fields=['id','label','street_address','city','instructions','owner','created_at']; read_only_fields=['id','owner','created_at']
  def validate(self,attrs):
   street_address=attrs.get('street_address',self.instance.street_address if self.instance else '').strip()
-  city=attrs.get('city',self.instance.city if self.instance else '').strip()
+  city_supplied='city' in attrs
+  city=attrs.get('city','').strip() if city_supplied else (self.instance.city.strip() if self.instance else '')
   if not street_address: raise serializers.ValidationError({'street_address':'Street address is required.'})
   if not city: raise serializers.ValidationError({'city':'City is required.'})
-  attrs['street_address']=street_address; attrs['city']=city
+  if not self.instance or city_supplied:
+   resolve_service_area(city)
+   attrs['city']=city
+  if 'street_address' in attrs: attrs['street_address']=street_address
   return attrs
 
 
