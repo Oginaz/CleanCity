@@ -60,3 +60,7 @@ Thumbs.db
 # api schema
 cleancity-openapi.json
 
+
+# Local AI agent instructions (kept locally, not tracked)
+/AGENTS.md
+/CLAUDE.md
