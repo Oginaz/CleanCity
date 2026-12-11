@@ -13,6 +13,7 @@ export const portalApi = {
   getRequest: async (id) => (await api.get(`/collection-requests/${id}/`)).data,
   createRequest: async (payload) => (await api.post('/collection-requests/', payload)).data,
   getNotifications: async () => listData((await api.get('/notifications/')).data),
+  markNotificationRead: async (id) => (await api.post(`/notifications/${id}/read/`)).data,
   getProfile: async () => (await api.get('/auth/profile/')).data,
   updateProfile: async (payload) => (await api.patch('/auth/profile/', payload)).data,
   updateUser: async (payload) => (await api.patch('/auth/me/', payload)).data,

@@ -1,4 +1,4 @@
-import { BarChart3, Bell, ClipboardList, LayoutDashboard, LogOut, Menu, Settings, Truck, Users, X } from 'lucide-react'
+import { BarChart3, Bell, ClipboardList, LayoutDashboard, LogOut, Menu, Settings, Truck, UserRound, Users, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -8,6 +8,7 @@ const links = [
   { to: '/operations', label: 'Overview', icon: LayoutDashboard },
   { to: '/operations/requests', label: 'Collection requests', icon: ClipboardList },
   { to: '/operations/teams', label: 'Teams', icon: Users },
+  { to: '/operations/collectors', label: 'Collectors', icon: UserRound },
   { to: '/operations/vehicles', label: 'Vehicles', icon: Truck },
   { to: '/operations/assignments', label: 'Assignments', icon: ClipboardList },
   { to: '/operations/analytics', label: 'Analytics', icon: BarChart3 },
