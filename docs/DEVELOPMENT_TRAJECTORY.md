@@ -12,4 +12,6 @@ Service-area write authorization, city-based address coverage validation, active
 
 Stage 3B customer experience work added chronological request history serialization, transactional request lifecycle notifications linked to requests, recipient-scoped notification read actions, quantity validation for quantity-priced services, customer request timeline/detail views, notification navigation, duplicate-submit protection, and a non-live homepage collection journey illustration. Live GPS tracking and external notification integrations remain unimplemented.
 
+Stage 3C account deactivation now increments a per-user authentication version, includes it in newly issued SimpleJWT tokens, validates it for access and refresh requests, and blacklists all outstanding refresh tokens within the account update transaction. Reactivation does not restore old tokens; new login is required. Migration `accounts.0003_user_auth_version` adds the version field with a safe default of 1.
+
 Known follow-up work: add verified M-Pesa callback handling, add richer staff serializers and filtering, and increase API integration coverage.

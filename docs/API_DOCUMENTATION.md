@@ -14,6 +14,22 @@ Collection request responses include the request's chronological `status_history
 
 Notifications are recipient-filtered. Request submission and successful lifecycle transitions create one linked notification inside the surrounding transaction. Customers can mark their own notification read with `POST /notifications/{id}/read/`; the action is idempotent.
 
-`/collectors/` is restricted to `ADMIN` and `OPS_MANAGER`. It supports collector account creation, search, listing, activation/deactivation, and identification of team membership. Creation always assigns exactly the `COLLECTOR` role and never creates a team.
+`/collectors/` is restricted to `ADMIN` and `OPS_MANAGER` for listing and account management. It does not create accounts. Collector accounts are created exclusively through the administrator-only `/auth/staff-invitations/` endpoint, always receive the `COLLECTOR` role, and never create a team.
+
+Staff account invitations are restricted to administrators:
+
+- `POST /auth/staff-invitations/` creates an `ADMIN`, `OPS_MANAGER`, or `COLLECTOR` account with an unusable password and sends a password-setup link after the transaction commits.
+- `POST /auth/staff-password-setup/` accepts the invitation `uid`, one-time `token`, and a new password. Tokens expire according to `PASSWORD_RESET_TIMEOUT` and become invalid after successful password setup.
+
+Generic user updates cannot convert customer accounts to staff, change `RESIDENT`/`BUSINESS` customer roles, or convert staff accounts to customers. Collector creation through `/collectors/` is restricted to `ADMIN`; existing collector editing, activation, listing and team assignment behavior remains available to authorized staff.
 
 OpenAPI JSON is available at `/api/schema/` and the Swagger UI at `/api/docs/`.
+## Administration users
+
+The admin-only user-management API provides read access to all user accounts and controlled updates to roles and activation state:
+
+- `GET /api/v1/users/`
+- `GET /api/v1/users/{id}/`
+- `PATCH /api/v1/users/{id}/`
+
+The list endpoint supports the existing pagination, search and ordering conventions. Search covers email, first name, last name and phone; `role` and `is_active` filters are supported. Only users with the `ADMIN` role or superuser authority may access these endpoints. The update endpoint accepts only complete `roles` replacements and boolean `is_active` values. User creation, deletion, password changes, privilege flags and superuser editing are not supported. The backend protects the last active administrator transactionally from deactivation or removal of the `ADMIN` role.
