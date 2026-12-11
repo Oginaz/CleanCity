@@ -63,7 +63,7 @@ Authorized personnel responsible for platform administration, access control, co
 User registration, authentication, profile management, role assignment and authorization.
 
 ### 6.2 Customer and Location Management
-Customer profiles, multiple collection addresses, manually entered addresses, GPS coordinates and service-area management.
+Customer profiles, multiple manually entered collection addresses, city-based service-area management and collection instructions.
 
 ### 6.3 Waste and Service Management
 Waste categories, collection service definitions, service availability and configurable service requirements.
@@ -118,14 +118,11 @@ The pricing engine should support configurable pricing rules, effective dates an
 
 A collection location should support:
 
-- Physical address and descriptive location information.
-- Latitude and longitude.
-- Optional map-based location selection.
-- Customer-provided location instructions.
-- Service-area association.
-- Validation of service availability.
-
-Addresses and coordinates should be treated as complementary location information rather than mutually exclusive alternatives.
+- A customer-facing label, such as Home, Office or Shop.
+- A street address containing house, estate, street, building or landmark details.
+- A city.
+- Customer-provided collection instructions.
+- Validation that the city is covered by an active configured CleanCity service area.
 
 ## 10. Product Scope
 
@@ -160,7 +157,6 @@ CleanCity will use:
 - Django REST Framework for REST APIs.
 - PostgreSQL for persistent data storage.
 - JWT-based authentication, subject to the final token security design.
-- OpenStreetMap and Leaflet for geographic visualization.
 - M-Pesa Daraja for planned payment integration.
 
 The frontend and backend will be independently structured and communicate through versioned REST APIs.

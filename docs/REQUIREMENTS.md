@@ -22,11 +22,9 @@ This document defines the functional and non-functional requirements for CleanCi
 - Customers shall be able to view their collection and payment history.
 
 ### FR-03: Location Management
-- The system shall support manually entered addresses.
-- The system shall support latitude and longitude coordinates.
-- Customers shall be able to select or adjust collection points on a map.
-- The system shall associate collection locations with service areas.
-- The system shall validate whether a location is within a supported service area.
+- The system shall support manually entered customer addresses containing a label, street address, city and optional collection instructions.
+- Service areas shall identify the cities where CleanCity provides service.
+- The system shall validate whether an address city is covered by an active configured service area.
 - The system shall support additional collection instructions.
 
 ### FR-04: Waste and Service Management
